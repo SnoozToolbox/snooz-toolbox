@@ -8,6 +8,7 @@ import uuid
 
 from qtpy import QtWidgets, QtCore, QtGui
 
+from config import settings
 from ui.Ui_ProcessView import Ui_ProcessView
 from ProcessUI.NodeGraphicsItem import NodeGraphicsItem
 from ProcessUI.ProcessGraphicsView import ProcessGraphicsView
@@ -78,6 +79,16 @@ class ProcessView(QtWidgets.QWidget, Ui_ProcessView):
         library_width = self._library_width()
         self.splitter.setSizes([max(1, self.splitter.width() - library_width), library_width])
 
+        # The module library can be hidden with the button above the canvas, so the
+        # process takes the whole width (small screens). Snooz remembers the choice.
+        self._shown_library_width = library_width
+        visible = self._managers.settings_manager.get_setting(settings.module_library_visible, True)
+        visible = str(visible).lower() not in ("false", "0")
+        blocked = self._library_toggle.blockSignals(True)
+        self._library_toggle.setChecked(visible)
+        self._library_toggle.blockSignals(blocked)
+        self._show_library(visible)
+
     def _create_title_row(self, palette):
         """ The name of the process file in a box above the canvas, as tall as the
         Options button of the module library: the canvas and the library start at the
@@ -115,7 +126,45 @@ class ProcessView(QtWidgets.QWidget, Ui_ProcessView):
         row = QtWidgets.QHBoxLayout()
         row.addWidget(box)
         row.addStretch(1)
+        row.addWidget(self._create_library_toggle(palette))
         return row
+
+    def _create_library_toggle(self, palette):
+        """ Button at the right of the row above the canvas: hides the module library
+        and shows it again. Its icon is in the primary color while the library is shown.
+        """
+        button = QtWidgets.QToolButton()
+        button.setAccessibleName("library_toggle")
+        button.setCheckable(True)
+        button.setFocusPolicy(QtCore.Qt.NoFocus)
+        icon = QtGui.QIcon()
+        icon.addPixmap(glyph_pixmap("library", palette.node_text_muted, 16), QtGui.QIcon.Normal, QtGui.QIcon.Off)
+        icon.addPixmap(glyph_pixmap("library", palette.node_selection, 16), QtGui.QIcon.Normal, QtGui.QIcon.On)
+        button.setIcon(icon)
+        button.setIconSize(QtCore.QSize(16, 16))
+        size = self.library_options_pushButton.sizeHint().height()
+        button.setFixedSize(size, size)
+        button.toggled.connect(self._library_toggled)
+        self._library_toggle = button
+        return button
+
+    def _library_toggled(self, visible):
+        self._show_library(visible)
+        self._managers.settings_manager.set_setting(settings.module_library_visible, visible)
+
+    def _show_library(self, visible):
+        """ Show or hide the module library. Hidden, the canvas takes its width; shown
+        again, it has the width it had before.
+        """
+        # The width of the library is read only once the view is laid out on the screen
+        if not visible and self.rightPanel.isVisible():
+            self._shown_library_width = self.splitter.sizes()[1]
+        self.rightPanel.setVisible(visible)
+        if visible:
+            total = sum(self.splitter.sizes())
+            width = self._shown_library_width
+            self.splitter.setSizes([max(1, total - width), width])
+        self._library_toggle.setToolTip("Hide the Module Library" if visible else "Show the Module Library")
 
     def _create_search_box(self, palette):
         """ Search box above the module library: shows only the matching modules. """

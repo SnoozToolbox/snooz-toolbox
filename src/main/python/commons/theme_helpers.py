@@ -145,6 +145,13 @@ def _search_glyph(path):
     path.lineTo(20, 20)
 
 
+def _library_glyph(path):
+    # Window with a panel on its right: shows or hides the module library.
+    path.addRoundedRect(QtCore.QRectF(3.5, 4.5, 17, 15), 2, 2)
+    path.moveTo(14, 4.5)
+    path.lineTo(14, 19.5)
+
+
 def _sun_glyph(path):
     # Sun: switches to the light theme.
     path.addEllipse(QtCore.QPointF(12, 12), 4, 4)
@@ -177,6 +184,7 @@ _GLYPHS = {
     "plus": _plus_glyph,
     "fit": _fit_glyph,
     "search": _search_glyph,
+    "library": _library_glyph,
 }
 # Width of the lines of the glyphs, on their 24 x 24 grid
 _GLYPH_LINE_WIDTH = 1.75

@@ -337,6 +337,7 @@ class SettingsDialog(QtWidgets.QDialog, Ui_SettingsDialog):
             self._settings_manager.set_setting(settings.recent_files, [])
             #self._settings_manager.set_setting(settings.activated_package_items, None)
             self._settings_manager.set_setting(settings.activated_package_items, [])
+            self._settings_manager.set_setting(settings.module_library_visible, True)
 
             # Update the current packages
             # TODO Need to properly handle the case when a tool or module is in used when we 

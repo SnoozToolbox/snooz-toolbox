@@ -385,6 +385,23 @@ QLabel[accessibleName="process_unsaved_text"] {
    color: @text_muted;
 }
 
+/* At the right of the row above the canvas: hides or shows the module library
+   (its icon is in the primary color while the library is shown) */
+QToolButton[accessibleName="library_toggle"] {
+   background-color: @surface;
+   border: 1px solid @border;
+   border-radius: 6px;
+   padding: 0px;
+}
+
+QToolButton[accessibleName="library_toggle"]:hover {
+   background-color: @primary_soft_hover;
+}
+
+QToolButton[accessibleName="library_toggle"]:pressed {
+   background-color: @primary_soft_pressed;
+}
+
 /* Zoom controls in the bottom right corner of the canvas */
 QFrame[accessibleName="canvas_zoom"] {
    background-color: @surface;
