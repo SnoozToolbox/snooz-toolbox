@@ -932,6 +932,73 @@ QLabel[snoozPicture="true"] {
 }
 
 
+/* ====== TOOL PAGES (forms of the packages) ====== */
+/* Marks set in the forms of the tools with a "variant" dynamic property (Qt
+   Designer: + > String), see "How Tos - Design of the pages of a tool" in the
+   developer guide of the documentation.
+   Colors only: the sizes come from the forms. A card is a QFrame with a frame
+   (StyledPanel), see FRAMES. */
+
+/* Muted text: the subtitle of a page, the help of a setting, the unit after a
+   field, the details of the method. */
+QLabel[variant="help"] {
+   color: @text_muted;
+}
+
+/* Muted text in a frameless text box (QTextEdit, QTextBrowser), such as the
+   description of the criteria of the sleep cycles. The links keep their color. */
+QTextEdit[variant="help"]:enabled {
+   color: @text_muted;
+}
+
+/* Callouts: a QFrame without frame (NoFrame) holding a label, a bar on the left.
+   "info": what to know or do before setting the step; "warning": a limit to
+   respect. */
+.QFrame[variant="info"],
+.QFrame[variant="warning"] {
+   border: 0px;
+   border-radius: 4px;
+}
+
+.QFrame[variant="info"] {
+   background-color: @primary_soft;
+   border-left: 4px solid @primary;
+}
+
+.QFrame[variant="warning"] {
+   background-color: @warning_soft;
+   border-left: 4px solid @warning;
+}
+
+.QFrame[variant="info"] QLabel,
+.QFrame[variant="warning"] QLabel {
+   background-color: transparent;
+}
+
+/* Number of a step in the list of the steps (introduction page of a tool): a
+   circle. Its size (24 x 24) and its font come from the form. */
+QLabel[variant="step_number"] {
+   color: @primary;
+   background-color: @primary_soft;
+   border-radius: 12px;
+}
+
+/* A button drawn as a link, such as "Methods and references" that shows more
+   text on the page. */
+QPushButton[variant="link"] {
+   color: @link;
+   background-color: transparent;
+   border: 0px;
+   padding: 0px;
+   text-align: left;
+}
+
+QPushButton[variant="link"]:hover {
+   color: @primary_hover;
+   text-decoration: underline;
+}
+
+
 /* ====== HOME PAGE (widgets/HomeWidget.py) ====== */
 #home_scroll_area,
 #home_page {

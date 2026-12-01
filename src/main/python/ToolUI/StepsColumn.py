@@ -312,6 +312,6 @@ class StepsColumn(QtWidgets.QScrollArea):
                 if current_row in numbered:
                     text = f"Step {numbered.index(current_row) + 1} of {len(numbered)}"
                 else:
-                    text = f"{len(numbered)} steps"
+                    text = f"{len(numbered)} step" if len(numbered) == 1 else f"{len(numbered)} steps"
                 row.count_label.setText(text)
                 row.count_label.show()
