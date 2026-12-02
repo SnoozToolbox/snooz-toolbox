@@ -23,6 +23,14 @@ class ProcessGraphicsScene(QtWidgets.QGraphicsScene):
     signal_drop = QtCore.Signal(dict, QtCore.QPointF)
     # A snapshot of the process was taken (the process was opened or saved)
     signal_snapshot = QtCore.Signal()
+    # An item was added to the canvas or taken out of it (a node, a connection)
+    signal_items_changed = QtCore.Signal()
+    # The process changed: an item added or taken out, a node moved, a value or the
+    # activation state of a node changed (see process_changed)
+    signal_process_changed = QtCore.Signal()
+    # Not the changed signal of QGraphicsScene: while a slot is connected to it, Qt
+    # repaints only the old box of a moved node, and the values written left of its
+    # inputs (outside the box) leave trails on the canvas.
 
     """
         Handles the process scene.
@@ -69,6 +77,28 @@ class ProcessGraphicsScene(QtWidgets.QGraphicsScene):
                 nodes.append(item)
         return nodes
     
+    def addItem(self, item):
+        super().addItem(item)
+        self._items_changed()
+
+    def removeItem(self, item):
+        super().removeItem(item)
+        self._items_changed()
+
+    def clear(self):
+        super().clear()
+        self._items_changed()
+
+    def _items_changed(self):
+        self.signal_items_changed.emit()
+        self.signal_process_changed.emit()
+
+    def process_changed(self):
+        """ Called by the items of the canvas when the process changes: a node moved,
+        a value or the activation state of a node changed.
+        """
+        self.signal_process_changed.emit()
+
     def is_dirty(self):
         if len(self._snapshots) == 0:
             # If there is no snapshot, it means we start from an empty process

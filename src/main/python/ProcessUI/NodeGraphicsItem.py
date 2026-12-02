@@ -14,7 +14,7 @@ from qtpy import QtCore
 from flowpipe.ActivationState import ActivationState
 from ProcessUI.BaseNodeView import BaseNodeView
 from ProcessUI.ProcessSceneUtils import compute_box_width
-from ProcessUI.NodePortGraphicsItem import NodePortGraphicsItem
+from ProcessUI.NodePortGraphicsItem import NodePortGraphicsItem, notify_process_changed
 from ProcessUI.NodeWindowProxy import NodeWindowProxy
 from commons.fonts import text_style_font
 from commons.theme_helpers import frame_pictures, paint_glyph
@@ -152,6 +152,7 @@ class NodeGraphicsItem(QtWidgets.QGraphicsItem):
         self._activation_value = value
         self._refresh_activation_look()
         self.update()
+        notify_process_changed(self)
 
     @property
     def failed(self):
@@ -591,6 +592,7 @@ class NodeGraphicsItem(QtWidgets.QGraphicsItem):
     def mouseMoveEvent(self, event):
         super().mouseMoveEvent(event)
         self._connection_manager.update_connections()
+        notify_process_changed(self)
 
     def mouseDoubleClickEvent(self, event):
         if self._proxy is not None:
@@ -688,3 +690,4 @@ class NodeGraphicsItem(QtWidgets.QGraphicsItem):
         self._activation_state = self.activation_state_combobox.currentText()
         for option in self.options_lineedits:
             self._options[option]['value'] = self.options_lineedits[option].text()
+        notify_process_changed(self)

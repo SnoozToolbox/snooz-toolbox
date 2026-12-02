@@ -112,6 +112,12 @@ class ProcessGraphicsView(QtWidgets.QGraphicsView):
 
         self._zoom_controls = None
         self._empty_hint = _EmptyHint(self)
+        # The hint is checked once the items stop changing (a process opened or
+        # closed adds or takes out all its items one by one)
+        self._empty_hint_timer = QtCore.QTimer(self)
+        self._empty_hint_timer.setSingleShot(True)
+        self._empty_hint_timer.setInterval(0)
+        self._empty_hint_timer.timeout.connect(self._update_empty_hint)
         # Fit the process in the view when the canvas gets its size, until the user
         # zooms or moves the view
         self._fit_pending = False
@@ -129,14 +135,18 @@ class ProcessGraphicsView(QtWidgets.QGraphicsView):
             self._place_overlays()
 
     def setScene(self, scene):
-        if self.scene() is not None:
+        # Not the changed signal of the scene: Qt would leave trails of the moved
+        # nodes (see ProcessGraphicsScene)
+        signal = getattr(self.scene(), "signal_items_changed", None)
+        if signal is not None:
             try:
-                self.scene().changed.disconnect(self._update_empty_hint)
+                signal.disconnect(self._empty_hint_timer.start)
             except (RuntimeError, TypeError):
                 pass
         super().setScene(scene)
-        if scene is not None:
-            scene.changed.connect(self._update_empty_hint)
+        signal = getattr(scene, "signal_items_changed", None)
+        if signal is not None:
+            signal.connect(self._empty_hint_timer.start)
         self._update_empty_hint()
 
     # Zoom ------------------------------------------------------------------------

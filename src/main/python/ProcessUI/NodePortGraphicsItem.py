@@ -22,6 +22,15 @@ def _port_highlighted(port):
     return port_highlighted is not None and port_highlighted(port)
 
 
+def notify_process_changed(item):
+    """ Tell the process scene that the process changed (its unsaved mark is checked
+    again). Nothing while the item is not on a process canvas.
+    """
+    process_changed = getattr(item.scene(), "process_changed", None)
+    if process_changed is not None:
+        process_changed()
+
+
 class SocketGraphicsItem(QtWidgets.QGraphicsItem):
     def __init__(self, parent, style_manager):
         super().__init__(parent=parent)
@@ -129,6 +138,7 @@ class NodePortGraphicsItem(QtWidgets.QGraphicsItem):
         if self._value != value:
             self._value = value
             self.update(self.boundingRect())
+            notify_process_changed(self)
 
     def boundingRect(self):
         if self.is_input_port:
@@ -259,3 +269,4 @@ class NodePortGraphicsItem(QtWidgets.QGraphicsItem):
         else:
             self._value=message
             self.update(self.boundingRect())
+            notify_process_changed(self)

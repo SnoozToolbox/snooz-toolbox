@@ -68,7 +68,7 @@ class ProcessView(QtWidgets.QWidget, Ui_ProcessView):
         self._unsaved_timer.setSingleShot(True)
         self._unsaved_timer.setInterval(self._UNSAVED_CHECK_DELAY)
         self._unsaved_timer.timeout.connect(self._update_unsaved_mark)
-        self._process_graphics_scene.changed.connect(self._schedule_unsaved_check)
+        self._process_graphics_scene.signal_process_changed.connect(self._schedule_unsaved_check)
         self._process_graphics_scene.signal_snapshot.connect(self._update_unsaved_mark)
 
         # The module library opens wide enough to read the names and versions of the
