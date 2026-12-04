@@ -179,8 +179,10 @@ QDialogButtonBox QPushButton,
 #BaseNodeView QPushButton#cancel_settings_pushbutton,
 #BaseNodeView QPushButton#clear_pushbutton,
 #BaseNodeView QPushButton#save_pushbutton,
+#LogsDialog QPushButton#copy_pushbutton,
 #LogsDialog QPushButton#clear_pushbutton,
 #LogsDialog QPushButton#close_pushbutton,
+#run_result QPushButton#run_result_ok_button,
 #SettingsDialog QPushButton#plugins_remove_pushbutton,
 #SettingsDialog QPushButton#plugins_apply_pushButton {
    min-width: 62px;
@@ -1154,6 +1156,38 @@ QProgressBar#run_progress_bar {
 QProgressBar#run_progress_bar::chunk {
    background-color: @primary;
    border-radius: 5px;
+}
+
+
+/* ====== RUN RESULT (widgets/RunResultDialog.py) AND LOG (widgets/LogsDialog.py) ====== */
+QDialog#run_result,
+QDialog#LogsDialog {
+   background-color: @surface;
+}
+
+QLabel#run_result_muted,
+QLabel#logs_muted {
+   color: @text_muted;
+}
+
+/* Why a file stopped: a card with a bar on the left, like a warning callout */
+QFrame#run_result_card {
+   background-color: @surface_alt;
+   border: 0px;
+   border-left: 4px solid @danger;
+   border-radius: 4px;
+}
+
+QFrame#run_result_card QLabel {
+   background-color: transparent;
+}
+
+QLabel#run_result_field {
+   color: @text_muted;
+}
+
+QPlainTextEdit#logs_text {
+   background-color: @surface_alt;
 }
 
 

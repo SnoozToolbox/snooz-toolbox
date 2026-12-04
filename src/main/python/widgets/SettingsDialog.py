@@ -2,6 +2,9 @@
 @ Valorisation Recherche HSCM, Societe en Commandite – 2024
 See the file LICENCE for full license details.
 """
+import os
+import tempfile
+
 from qtpy import QtCore
 from qtpy import QtGui
 from qtpy import QtWidgets
@@ -10,6 +13,7 @@ from pathlib import Path
 
 from config import settings
 from Managers.EndpointManager import MenuEndpointHandler
+from Managers.LogManager import chosen_log_folder, default_log_folder, snooz_log_folder
 from ui.Ui_SettingsDialog import Ui_SettingsDialog
 
 class PathItemDelegate(QtWidgets.QStyledItemDelegate):
@@ -132,6 +136,7 @@ class SettingsDialog(QtWidgets.QDialog, Ui_SettingsDialog):
         self.resize(1100, 600)
         self.setMinimumWidth(1000)
         self._add_theme_setting()
+        self._add_log_folder_setting()
         self._configure_package_tree()
         self._load_package_list()
 
@@ -155,6 +160,62 @@ class SettingsDialog(QtWidgets.QDialog, Ui_SettingsDialog):
         layout.addWidget(self.theme_comboBox)
         # Under the title of the page, above "Reset all settings to default"
         self.verticalLayout_2.insertLayout(1, layout)
+
+    def _add_log_folder_setting(self):
+        """ General Settings: the folder of the log files of the runs (Managers/LogManager.py),
+        Documents/Snooz/logs by default. A chosen folder must be writable. It is used from
+        the next run on.
+        """
+        layout = QtWidgets.QHBoxLayout()
+        layout.addWidget(QtWidgets.QLabel("Log folder"))
+        self.log_folder_lineEdit = QtWidgets.QLineEdit()
+        self.log_folder_lineEdit.setObjectName("log_folder_lineEdit")
+        self.log_folder_lineEdit.setAccessibleName("Log folder")
+        self.log_folder_lineEdit.setReadOnly(True)
+        layout.addWidget(self.log_folder_lineEdit, 1)
+        self.log_folder_choose_pushButton = QtWidgets.QPushButton("Choose...")
+        self.log_folder_choose_pushButton.setObjectName("log_folder_choose_pushButton")
+        self.log_folder_choose_pushButton.clicked.connect(self._on_choose_log_folder)
+        layout.addWidget(self.log_folder_choose_pushButton)
+        self.log_folder_default_pushButton = QtWidgets.QPushButton("Default")
+        self.log_folder_default_pushButton.setObjectName("log_folder_default_pushButton")
+        self.log_folder_default_pushButton.setToolTip(f"Use the default folder, {default_log_folder()}")
+        self.log_folder_default_pushButton.clicked.connect(self._on_default_log_folder)
+        layout.addWidget(self.log_folder_default_pushButton)
+        note = QtWidgets.QLabel("The log of each run is saved in this folder. "
+                                "The default folder is Snooz/logs in your documents.")
+        note.setObjectName("settings_note")
+        note.setWordWrap(True)
+        # Under the theme, above "Reset all settings to default"
+        self.verticalLayout_2.insertLayout(2, layout)
+        self.verticalLayout_2.insertWidget(3, note)
+        self._show_log_folder()
+
+    def _show_log_folder(self):
+        self.log_folder_lineEdit.setText(snooz_log_folder())
+        self.log_folder_lineEdit.setToolTip(snooz_log_folder())
+        self.log_folder_lineEdit.setCursorPosition(0)
+        self.log_folder_default_pushButton.setEnabled(bool(chosen_log_folder()))
+
+    def _on_choose_log_folder(self):
+        folder = QtWidgets.QFileDialog.getExistingDirectory(self, "Choose the log folder", snooz_log_folder())
+        if not folder:
+            return
+        folder = os.path.normpath(folder)
+        try:
+            # A folder where Snooz can write
+            with tempfile.TemporaryFile(dir=folder):
+                pass
+        except OSError:
+            QMessageBox.warning(self, "Log folder",
+                                f"Snooz cannot write in {folder}.\n\nChoose another folder.")
+            return
+        self._settings_manager.set_setting(settings.log_folder, "" if folder == default_log_folder() else folder)
+        self._show_log_folder()
+
+    def _on_default_log_folder(self):
+        self._settings_manager.set_setting(settings.log_folder, "")
+        self._show_log_folder()
 
     def _on_theme_changed(self, name):
         if not self._main_window.request_theme(name):
@@ -338,6 +399,7 @@ class SettingsDialog(QtWidgets.QDialog, Ui_SettingsDialog):
             #self._settings_manager.set_setting(settings.activated_package_items, None)
             self._settings_manager.set_setting(settings.activated_package_items, [])
             self._settings_manager.set_setting(settings.module_library_visible, True)
+            self._settings_manager.set_setting(settings.log_folder, "")
 
             # Update the current packages
             # TODO Need to properly handle the case when a tool or module is in used when we 

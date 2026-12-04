@@ -33,6 +33,7 @@ if not config.HEADLESS_MODE:
     from qtpy.QtWidgets import QApplication
     from widgets.TableDialog import TableDialog
     from widgets.MissingPackagesDialog import MissingPackagesDialog
+    from widgets.RunResultDialog import SHOW_LOG, RunResultDialog
 else:
     # Minimal stubs for headless mode - allow instantiation but do nothing
     class ProcessView:
@@ -58,6 +59,9 @@ else:
             pass
         def exec_(self):
             pass
+
+# Topic to show the log window (MainWindow), published by "Show the log" at the end of a run
+SHOW_LOGS_TOPIC = "show_logs"
 
 class processState:
     LOADED_FROM_FILE = "loaded_from_file"
@@ -111,12 +115,9 @@ class ProcessManager(Manager):
     def process_finished(self, outputs, interruptions):
         if self._progress_dialog is not None:
             self._progress_dialog.close()
-        # If there's been any iteration interruption during the process, show
-        # a message with the list of interruptions to warn the user.
-        if interruptions is not None and len(interruptions) > 0:
-            self._show_iteration_interruption_dialog(interruptions)
-        else:
-            self._managers.pub_sub_manager.publish(self, 'show_info_message', 'The process completed successfully. See the logs for more details.')
+        # The result, the files that could not be processed and why, and where the
+        # results and the log are
+        self._show_run_result(interruptions)
 
         self.graph_outputs.emit(outputs)
 
@@ -126,8 +127,7 @@ class ProcessManager(Manager):
             self._progress_dialog.close()
 
         self._is_running = False
-        self._managers.pub_sub_manager.publish(self, 'show_error_message', 'An exception interrupted the process. See the logs for more details.')
-        self._show_iteration_interruption_dialog(interruptions)
+        self._show_run_result(interruptions)
 
     # Public functions    
     def save_scene_to_file(self, filepath):
@@ -522,9 +522,9 @@ class ProcessManager(Manager):
         if interruptions:
             n = len(interruptions)
             label = "iteration" if n == 1 else "iterations"
-            print(f"Analysis FAILED: {n} interrupted {label}. See the log for details.")
+            print(f"Analysis FAILED: {n} interrupted {label}. The log file tells why.")
         else:
-            print("Analysis FAILED: process interrupted. See the log for details.")
+            print("Analysis FAILED: process interrupted. The log file tells why.")
 
     # Private functions
     def _open_loading_dialog(self):
@@ -538,6 +538,16 @@ class ProcessManager(Manager):
         if self._progress is not None:
             self._progress.close()
             self._progress = None
+
+    def _show_run_result(self, interruptions):
+        """ The window at the end of a run, from the log of the run (LogManager). """
+        run = self._managers.log_manager.run
+        if config.HEADLESS_MODE or run is None:
+            self._show_iteration_interruption_dialog(interruptions)
+            return
+        dialog = RunResultDialog(run)
+        if dialog.exec_() == SHOW_LOG:
+            self._managers.pub_sub_manager.publish(self, SHOW_LOGS_TOPIC, None)
 
     def _show_iteration_interruption_dialog(self, interruptions):
         # create DataFrame from a list of dictionary

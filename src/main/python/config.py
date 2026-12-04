@@ -259,6 +259,8 @@ settings.packages = "packages"
 settings.skip_beta_disclaimer = "skip_beta_disclaimer"
 settings.activated_package_items = "activated_package_items"
 settings.module_library_visible = "module_library_visible"
+# Folder of the log files of the runs, "" for the default one (Managers/LogManager.py)
+settings.log_folder = "log_folder"
 settings.active_api_version = "3.0.0"
 
 DOCUMENTATION_URL = "https://snooz-toolbox-documentation.readthedocs.io/latest/"

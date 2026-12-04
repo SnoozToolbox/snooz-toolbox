@@ -1,12 +1,12 @@
 import copy
-import datetime as dt
 import gc
-import time
+import traceback
 
 from commons.NodeRuntimeException import NodeRuntimeException
+from commons.run_log import RUN_DONE, RUN_PROBLEMS, RUN_STOPPED
 from flowpipe import Graph
 from flowpipe.ActivationState import ActivationState
-from flowpipe.utilities import import_class 
+from flowpipe.utilities import import_class
 from Managers.LogManager import LogManager
 
 import config
@@ -14,15 +14,6 @@ import config
 # Import Qt modules - config.py provides stubs in headless mode
 from qtpy import QtCore
 from qtpy.QtCore import QCoreApplication
-
-# Import GUI components only if not in headless mode
-if not config.HEADLESS_MODE:
-    from widgets.WarningDialog import WarningDialog
-else:
-    # Stub for headless mode
-    class WarningDialog:
-        def __init__(self, *args, **kwargs):
-            pass
 
 # Set base class based on mode
 if not config.HEADLESS_MODE:
@@ -88,25 +79,25 @@ class ProcessWorkerMixin:
         # ALWAYS ACTIVATED NOW : Enable garbage collection      
         #gc.enable()
 
-        self._managers.log_manager.clear()
+        log_manager = self._managers.log_manager
+        log_manager.clear()
+        # The log of the run (Managers/LogManager.py): each file, each module, why a
+        # file stopped. It is shown at the end of the run (ProcessManager).
+        log_manager.start_run(self._graph_json)
         self._set_run_result([], passed=False, was_interrupted=False)
         is_master_done = False
         iteration_interruption = []
+        master_node = None
         # Name of each module as written on its box in the process, to tell the user
         # which module stopped an iteration
         module_labels = {node.get("identifier"): node.get("module_label", "")
             for node in self._graph_json["process_params"]["nodes"]}
         try:
-            total_start_time = time.time()
-            self._managers.log_manager.log("process", "*****************************")
-            self._managers.log_manager.log("process", "Starting Run")
-
             # Initialize the list of interruption
             iteration = 0
             while not is_master_done and not self._should_stop:
-                iteration_start_time = time.time()
-                self._managers.log_manager.log("process", "Starting iteration")              
-                graph, master_node = self._init_graph(self._graph_json)            
+                log_manager.start_file()
+                graph, master_node = self._init_graph(self._graph_json)
                 try:
                     if master_node is not None:
                         master_node.iteration_counter = iteration
@@ -124,16 +115,24 @@ class ProcessWorkerMixin:
                             "type":err.param_name,
                             "message":err
                         })
+                        log_manager.end_file(master_node.iteration_identifier,
+                                             master_node.iteration_count, err)
                     else:
-                        # Useful when the pipeline does not have a master node.
-                        if not config.HEADLESS_MODE:
-                            WarningDialog(err.message)
-                        else:
+                        # Useful when the pipeline does not have a master node. The
+                        # window at the end of the run tells why it stopped.
+                        if config.HEADLESS_MODE:
                             print(f"ERROR: {err.message}")
                         self._set_run_result(
                             iteration_interruption, passed=False, was_interrupted=True)
                         raise err
-                    
+                else:
+                    if master_node is not None:
+                        log_manager.end_file(master_node.iteration_identifier, master_node.iteration_count)
+                    else:
+                        log_manager.end_file()
+                # The log file is written again after each file: kept if Snooz stops
+                log_manager.save()
+
                 iteration += 1
 
                 if master_node is None:
@@ -150,10 +149,6 @@ class ProcessWorkerMixin:
                     if not config.HEADLESS_MODE:
                         QCoreApplication.processEvents()
 
-                eval_time = time.time() - iteration_start_time
-                feval_time = dt.timedelta(seconds=eval_time)
-                self._managers.log_manager.log("process", f"Iteration time:\t{feval_time}\n")
-
                 outputs = {}
                 for name, plug in graph.outputs.items():
                     if self._deepcopy_outputs:
@@ -161,32 +156,32 @@ class ProcessWorkerMixin:
                     else:
                         outputs[name] = plug.value
 
-            eval_time = time.time() - total_start_time
-            feval_time = dt.timedelta(seconds=eval_time)
-            self._managers.log_manager.log("process", f"Total process time:\t{feval_time}\n\n")
-
             passed = (not self._should_stop) and (len(iteration_interruption) == 0)
             self._set_run_result(
                 iteration_interruption,
                 passed=passed,
                 was_interrupted=bool(self._should_stop))
-            
+            if self._should_stop:
+                result = RUN_STOPPED
+            else:
+                result = RUN_PROBLEMS if iteration_interruption else RUN_DONE
+            log_manager.end_run(result)
+            log_manager.save()
+
             if self._should_stop:
                 self.interrupted.emit(outputs, iteration_interruption)
             else:
                 self.finished.emit(outputs, iteration_interruption)
             if not config.HEADLESS_MODE:
                 QCoreApplication.processEvents()
-        except RuntimeError as exc:
-            self._managers.log_manager.log("process", f"Fatal Error: {exc}")
-            self._managers.log_manager.log("error", f"This is a known error, please restart Snooz to fix it.")
-            self._set_run_result(
-                iteration_interruption, passed=False, was_interrupted=True)
-            self.interrupted.emit([], iteration_interruption)
-
         except Exception as exc:
+            # The run stops: a RuntimeError (a known error of Qt objects: the hint is
+            # to restart Snooz), an error that a module did not expect, or the error
+            # of a process without a master module.
             if DEBUG: print(f"General Exception occured {exc}")
-            self._managers.log_manager.log("process", f"Interrupted:{exc}")
+            path = master_node.iteration_identifier if master_node is not None else None
+            log_manager.end_run(RUN_STOPPED, path, exc, traceback.format_exc())
+            log_manager.save()
             self._set_run_result(
                 iteration_interruption, passed=False, was_interrupted=True)
             self.interrupted.emit([], iteration_interruption)

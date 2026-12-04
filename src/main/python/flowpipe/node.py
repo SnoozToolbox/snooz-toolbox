@@ -151,16 +151,15 @@ class INode(object):
         for name, plug in self.inputs.items():
             inputs[name] = plug.value
 
-        # Compute and redirect the output to the output plugs
-        self._log_manager.log(self.identifier, f"-------------------")
-        self._log_manager.log(self.identifier, f"{self.name}")
-        self._log_manager.log(self.identifier, f"{self.identifier}")
-        
+        # Compute and redirect the output to the output plugs. The log of the run
+        # (LogManager) records the module, its time, or why it stopped.
+        self._log_manager.module_started(self.identifier, self.name)
+
         start_time = time.time()
         try:
             outputs = self.compute(**inputs) or dict()
         except Exception as e:
-            self._log_manager.log(self.identifier, f"{traceback.format_exc()}")
+            self._log_manager.module_failed(self.identifier, e, traceback.format_exc())
             self._pub_sub_manager.publish('graph', state_change_topic, 'is_failed')
             raise e
 
@@ -173,8 +172,11 @@ class INode(object):
 
         fstart_time = datetime.fromtimestamp(start_time).strftime("%A, %B %d, %Y %I:%M:%S")
         feval_time = dt.timedelta(seconds=eval_time)
-        self._log_manager.log(self.identifier, f"Start time:\t{fstart_time}")
-        self._log_manager.log(self.identifier, f"Process time:\t{feval_time}")
+        self._log_manager.module_done(self.identifier, fstart_time, feval_time, eval_time)
+        # A master module tells which file this pass of the process is about
+        if getattr(self, "is_master", False):
+            self._log_manager.set_file(getattr(self, "iteration_identifier", None),
+                                       getattr(self, "iteration_count", None))
         self._pub_sub_manager.publish('graph', state_change_topic, 'is_done')
 
         # all_outputs = self.all_outputs()

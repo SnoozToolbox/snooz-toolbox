@@ -30,7 +30,8 @@ from commons.theme_helpers import (SnoozStyle, glyph_pixmap, nav_icon, round_men
     set_title_bar_color)
 from widgets.AboutDialog import AboutDialog
 from widgets.DataDialog import DataDialog
-from widgets.LogsDialog import LogsDialog
+from widgets.LogsDialog import LogsDialog, open_log_folder
+from Managers.ProcessManager import SHOW_LOGS_TOPIC
 from widgets.SettingsDialog import SettingsDialog
 from widgets.HomeWidget import HomeWidget
 
@@ -109,9 +110,15 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         # Warn the user this is a beta version
         # self._display_disclaimer() no more in Beta version
 
+        # The log window, created when it is first shown (logs_clicked), and the Snooz
+        # log folder under it in the Help menu
+        self._logs_dialog = None
+        self._init_log_folder_action()
+
         # Most information and error messages are handled here.
         self._managers.pub_sub_manager.subscribe(self, "show_error_message")
         self._managers.pub_sub_manager.subscribe(self, "show_info_message")
+        self._managers.pub_sub_manager.subscribe(self, SHOW_LOGS_TOPIC)
         self._managers.pub_sub_manager.subscribe(self, "maximize")
         self._managers.pub_sub_manager.subscribe(self, "minimize")
         
@@ -204,9 +211,31 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             self._managers.navigation_manager.show_tool()
 
     def logs_clicked(self):
-        """ Logs menu item clicked, open the logs dialog """
-        logs = LogsDialog(self._managers.log_manager)
-        logs.exec_()
+        """ Logs menu item clicked, show the log window.
+
+        The window does not block Snooz: it can stay open while a tool is set again,
+        and it shows the log of each new run.
+        """
+        if self._logs_dialog is None:
+            self._logs_dialog = LogsDialog(self._managers.log_manager, self._managers.pub_sub_manager, self)
+        self._logs_dialog.refresh()
+        self._logs_dialog.show()
+        self._logs_dialog.raise_()
+        self._logs_dialog.activateWindow()
+
+    def _init_log_folder_action(self):
+        """ "Log Folder" in the Help menu, under "Logs": the folder of the log files of the
+        runs (Documents/Snooz/logs), shown in the file explorer. """
+        action = QtGui.QAction("Log Folder", self)
+        action.setObjectName("actionLog_folder")
+        action.triggered.connect(lambda checked=False: open_log_folder())
+        actions = self.menuHelp.actions()
+        index = actions.index(self.actionLogs) if self.actionLogs in actions else -1
+        if 0 <= index < len(actions) - 1:
+            self.menuHelp.insertAction(actions[index + 1], action)
+        else:
+            self.menuHelp.addAction(action)
+        self.actionLog_folder = action
 
     def about_clicked(self):
         """ About menu item clicked, open the about dialog """
@@ -258,6 +287,8 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         elif topic == "show_info_message":
             message = f"{message}"
             QtWidgets.QMessageBox.information(self, "Info", message)
+        elif topic == SHOW_LOGS_TOPIC:
+            self.logs_clicked()
         elif topic == "minimize":
             self.showMinimized()
         elif topic == "maximize":
