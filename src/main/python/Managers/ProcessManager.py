@@ -19,6 +19,7 @@ from qtpy.QtWidgets import QMessageBox
 from qtpy.QtWidgets import QFileDialog
 from qtpy.QtWidgets import QProgressDialog
 from commons.NodeRuntimeException import NodeRuntimeException
+from commons.run_log import SHOW_ALL, SHOW_PROBLEMS
 from flowpipe import Graph
 from flowpipe.ActivationState import ActivationState
 from flowpipe.utilities import import_class 
@@ -547,7 +548,10 @@ class ProcessManager(Manager):
             return
         dialog = RunResultDialog(run)
         if dialog.exec_() == SHOW_LOG:
-            self._managers.pub_sub_manager.publish(self, SHOW_LOGS_TOPIC, None)
+            # With stopped files, the log shows the problems first (a run can have
+            # hundreds of files); otherwise all of them
+            show = SHOW_PROBLEMS if run.stopped_files else SHOW_ALL
+            self._managers.pub_sub_manager.publish(self, SHOW_LOGS_TOPIC, show)
 
     def _show_iteration_interruption_dialog(self, interruptions):
         # create DataFrame from a list of dictionary

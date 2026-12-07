@@ -170,7 +170,7 @@
             <string>feedback_pushbutton</string>
            </property>
            <property name="text">
-            <string>Give us your feedback!</string>
+            <string>Feedback</string>
            </property>
           </widget>
          </item>
@@ -180,7 +180,7 @@
             <string>documentation_pushbutton</string>
            </property>
            <property name="text">
-            <string>Read more!</string>
+            <string>Tool documentation</string>
            </property>
           </widget>
          </item>

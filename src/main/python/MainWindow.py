@@ -31,6 +31,7 @@ from commons.theme_helpers import (SnoozStyle, glyph_pixmap, nav_icon, round_men
 from widgets.AboutDialog import AboutDialog
 from widgets.DataDialog import DataDialog
 from widgets.LogsDialog import LogsDialog, open_log_folder
+from widgets.WelcomeDialog import WelcomeDialog, open_first_analysis, should_show_welcome
 from Managers.ProcessManager import SHOW_LOGS_TOPIC
 from widgets.SettingsDialog import SettingsDialog
 from widgets.HomeWidget import HomeWidget
@@ -114,6 +115,10 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         # log folder under it in the Help menu
         self._logs_dialog = None
         self._init_log_folder_action()
+        # The guide to a first analysis in the Help menu, and the welcome window shown
+        # once the window is on the screen (showEvent)
+        self._init_first_analysis_action()
+        self._welcome_checked = False
 
         # Most information and error messages are handled here.
         self._managers.pub_sub_manager.subscribe(self, "show_error_message")
@@ -210,14 +215,17 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         if success:
             self._managers.navigation_manager.show_tool()
 
-    def logs_clicked(self):
+    def logs_clicked(self, show=None):
         """ Logs menu item clicked, show the log window.
 
         The window does not block Snooz: it can stay open while a tool is set again,
-        and it shows the log of each new run.
+        and it shows the log of each new run. show: the files to show first, by their
+        result (run_log.SHOW_..., "Show the log" of a run with stopped files).
         """
         if self._logs_dialog is None:
             self._logs_dialog = LogsDialog(self._managers.log_manager, self._managers.pub_sub_manager, self)
+        if isinstance(show, str):
+            self._logs_dialog.set_show(show)
         self._logs_dialog.refresh()
         self._logs_dialog.show()
         self._logs_dialog.raise_()
@@ -236,6 +244,24 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         else:
             self.menuHelp.addAction(action)
         self.actionLog_folder = action
+
+    def _init_first_analysis_action(self):
+        """ "Your First Analysis" in the Help menu, above "Data Files": the guide to a first
+        analysis, in the documentation. """
+        action = QtGui.QAction("Your First Analysis", self)
+        action.setObjectName("actionFirst_analysis")
+        action.triggered.connect(lambda checked=False: open_first_analysis())
+        if self.actionData_Files in self.menuHelp.actions():
+            self.menuHelp.insertAction(self.actionData_Files, action)
+        else:
+            self.menuHelp.addAction(action)
+        self.actionFirst_analysis = action
+
+    def show_welcome(self):
+        """ The welcome window (widgets/WelcomeDialog.py). """
+        dialog = WelcomeDialog(self._managers.settings_manager, self)
+        dialog.open()
+        self._welcome_dialog = dialog
 
     def about_clicked(self):
         """ About menu item clicked, open the about dialog """
@@ -288,7 +314,7 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
             message = f"{message}"
             QtWidgets.QMessageBox.information(self, "Info", message)
         elif topic == SHOW_LOGS_TOPIC:
-            self.logs_clicked()
+            self.logs_clicked(message)
         elif topic == "minimize":
             self.showMinimized()
         elif topic == "maximize":
@@ -393,6 +419,14 @@ class MainWindow(QtWidgets.QMainWindow, Ui_MainWindow):
         super().showEvent(event)
         # Title bar in the color of the menu bar (Windows 11)
         set_title_bar_color(self, *self._title_bar_colors)
+        # The welcome window, when Snooz is shown the first time, unless the user asked
+        # not to see it again. A window drawn off the screen (pictures of the pages) has
+        # no welcome window: it would wait for a click.
+        if not self._welcome_checked:
+            self._welcome_checked = True
+            if not self.testAttribute(QtCore.Qt.WA_DontShowOnScreen) and \
+                    should_show_welcome(self._managers.settings_manager):
+                QtCore.QTimer.singleShot(400, self.show_welcome)
 
     @staticmethod
     def _create_process_editor_palette(tokens):

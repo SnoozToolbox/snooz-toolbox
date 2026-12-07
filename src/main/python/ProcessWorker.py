@@ -130,7 +130,7 @@ class ProcessWorkerMixin:
                         log_manager.end_file(master_node.iteration_identifier, master_node.iteration_count)
                     else:
                         log_manager.end_file()
-                # The log file is written again after each file: kept if Snooz stops
+                # The file done is added to the log file: kept if Snooz stops
                 log_manager.save()
 
                 iteration += 1
@@ -166,7 +166,8 @@ class ProcessWorkerMixin:
             else:
                 result = RUN_PROBLEMS if iteration_interruption else RUN_DONE
             log_manager.end_run(result)
-            log_manager.save()
+            # The whole log, with its summary: successful or not, the time of each file
+            log_manager.save(final=True)
 
             if self._should_stop:
                 self.interrupted.emit(outputs, iteration_interruption)
@@ -181,7 +182,7 @@ class ProcessWorkerMixin:
             if DEBUG: print(f"General Exception occured {exc}")
             path = master_node.iteration_identifier if master_node is not None else None
             log_manager.end_run(RUN_STOPPED, path, exc, traceback.format_exc())
-            log_manager.save()
+            log_manager.save(final=True)
             self._set_run_result(
                 iteration_interruption, passed=False, was_interrupted=True)
             self.interrupted.emit([], iteration_interruption)

@@ -7,7 +7,7 @@ DEBUG = False
 import os
 
 import config
-from commons.run_log import RunLog
+from commons.run_log import SHOW_ALL, STATUS_RUNNING, RunLog
 from Managers.Manager import Manager
 
 # Topic published when the log of the run changes (end of a file, end of the run)
@@ -72,6 +72,8 @@ class LogManager(Manager):
         self._logs = {}
         self._timeline_logs = []
         self._run = None
+        # Files of the run already written in the log file (save)
+        self._saved_files = 0
 
     @property
     def timeline_logs(self):
@@ -152,6 +154,7 @@ class LogManager(Manager):
         """ A run of the process description starts. """
         self._timeline_logs.clear()
         self._run = RunLog.from_process(graph_json, config.version)
+        self._saved_files = 0
 
     def start_file(self):
         if self._run is not None:
@@ -190,29 +193,48 @@ class LogManager(Manager):
 
     # ----- Text and file -----
 
-    def text(self, technical=True, problems_only=False):
-        """ The log of the last run as a readable text, "" before the first run. """
+    def text(self, technical=True, problems_only=False, show=SHOW_ALL, summary=True):
+        """ The log of the last run as a readable text, "" before the first run
+        (RunLog.text). """
         if self._run is None:
             return ""
-        return self._run.text(technical, problems_only)
+        return self._run.text(technical, problems_only, show, summary)
 
-    def write(self, path):
+    def write(self, path, summary=True):
         """ Write the log of the last run in a file. Raises OSError if it cannot. """
         with open(path, "w", encoding="utf-8") as log_file:
-            log_file.write(self.text())
+            log_file.write(self.text(summary=summary))
 
-    def save(self):
+    def _ended_files(self):
+        return [record for record in self._run.files if record.status != STATUS_RUNNING]
+
+    def save(self, final=False):
         """ Save the log of the run in its file, in the Snooz log folder.
 
-        Called after each file and at the end of the run: the same file is written
-        again, so the log is kept even if Snooz stops. When the folder chosen in the
-        settings cannot be written (a drive not connected), the default folder is used.
-        The headless runs write their log next to the process file instead (main.py).
+        Called after each file (final False) and at the end of the run (final True), so
+        the log is kept even if Snooz stops. After each file, the files done since the
+        last save are added at the end of the file: a run of 1000 files does not write
+        its log 1000 times. At the end of the run, the whole log is written again, with
+        its summary.
+        When the folder chosen in the settings cannot be written (a drive not connected),
+        the default folder is used. The headless runs write their log next to the process
+        file instead (main.py).
         Returns the path of the file, None if it could not be saved (run.save_error).
         """
         run = self._run
         if run is None or config.HEADLESS_MODE:
             return None
+        if run.log_path and not final:
+            ended = self._ended_files()
+            try:
+                with open(run.log_path, "a", encoding="utf-8") as log_file:
+                    for record in ended[self._saved_files:]:
+                        log_file.write("\n" + run.file_text(record) + "\n")
+            except OSError as exc:
+                run.save_error = str(exc)
+                return None
+            self._saved_files = len(ended)
+            return run.log_path
         if run.log_path:
             folders = [None]
         else:
@@ -227,14 +249,16 @@ class LogManager(Manager):
                 else:
                     os.makedirs(folder, exist_ok=True)
                     path = _free_path(os.path.join(folder, run.default_file_name()))
-                # The path is written in the text: set before writing it
+                # Shown in the log window once the file is written
                 run.log_path = path
-                self.write(path)
+                # The summary only at the end: the files done next are added after the text
+                self.write(path, summary=final)
             except OSError as exc:
                 run.log_path = None
                 error = exc
                 continue
             run.save_error = None
+            self._saved_files = len(self._ended_files())
             return path
         run.save_error = str(error)
         return None

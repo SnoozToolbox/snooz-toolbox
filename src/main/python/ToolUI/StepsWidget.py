@@ -173,6 +173,7 @@ class StepsWidget(QtWidgets.QWidget, Ui_StepsWidget):
                 self.documentation_pushButton.setVisible(False)
             else:
                 self.documentation_pushButton.setVisible(True)
+            self._init_help_buttons()
 
             # Once everything is in place, load_settings for all pages
             self._load_all_settings()
@@ -181,6 +182,27 @@ class StepsWidget(QtWidgets.QWidget, Ui_StepsWidget):
             # important to do it after everything to avoid triggering it when
             # things are being setup.
             self.steps_column.currentChanged.connect(self.on_step_changed)
+
+    def _init_help_buttons(self):
+        """ The buttons at the bottom left of the tool: "Feedback", "Tool documentation" and,
+        after it, "New to Snooz?", the guide to a first analysis (the same for all tools). """
+        self.feedback_pushButton.setToolTip("Report a problem or suggest an improvement.")
+        self.documentation_pushButton.setToolTip(
+            "The documentation of this tool: how to run it, its settings and its results.")
+        self.new_user_pushButton = QtWidgets.QPushButton("New to Snooz?")
+        self.new_user_pushButton.setObjectName("new_user_pushButton")
+        # The look of the buttons next to it (accessible names in the style sheet)
+        self.new_user_pushButton.setAccessibleName("new_user_pushbutton")
+        self.new_user_pushButton.setToolTip("How to prepare your files and run a first analysis with Snooz.")
+        self.new_user_pushButton.clicked.connect(self._on_new_user)
+        index = self.horizontalLayout.indexOf(self.documentation_pushButton)
+        self.horizontalLayout.insertWidget(index + 1, self.new_user_pushButton)
+
+    def _on_new_user(self, checked=False):
+        # Imported here: the widgets package imports the managers, which import this
+        # module (a circular import when Snooz starts without its window, --headless)
+        from widgets.WelcomeDialog import open_first_analysis
+        open_first_analysis()
 
     def showEvent(self, event):
         super().showEvent(event)

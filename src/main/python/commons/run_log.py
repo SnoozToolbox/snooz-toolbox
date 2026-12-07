@@ -6,6 +6,10 @@ Log of a run: what each module did for each file, kept by the LogManager while t
 process runs. It is written as a readable text, in the log window ("Help > Logs")
 and in the log file of the run, in the Snooz log folder (LogManager), and it is
 summarized in the window shown at the end of the run (widgets/RunResultDialog.py).
+The text starts with the result of the run (successful or not, and the number of
+files), then one part per file, and ends with a summary: the total time and one line
+per file. The versions and the times of the run are in the technical details, at the
+end.
 
 A run goes over the files of the master module (PSGReader...) one at a time. A
 process without a master module runs once, on no particular file: its record has
@@ -18,7 +22,7 @@ import os
 import re
 import textwrap
 
-from commons.error_hints import explain, strip_level_prefix
+from commons.error_hints import explain, short, strip_level_prefix
 
 STATUS_RUNNING = "running"
 STATUS_DONE = "done"
@@ -34,12 +38,24 @@ LEVEL_INFO = "info"
 LEVEL_WARNING = "warning"
 LEVEL_ERROR = "error"
 
+# The files shown in the log ("Show" of the log window), by their result
+SHOW_ALL = "all"
+SHOW_PROBLEMS = "problems"  # stopped, or with a warning or an error
+SHOW_STOPPED = "stopped"
+SHOW_WARNINGS = "warnings"
+SHOW_DONE = "done"
+SHOW_CHOICES = ((SHOW_ALL, "All files"), (SHOW_PROBLEMS, "Problems"),
+                (SHOW_STOPPED, "Stopped files"), (SHOW_WARNINGS, "Files with warnings"),
+                (SHOW_DONE, "Done files"))
+
 # Characters that a file name cannot hold on Windows
 _UNSAFE_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
 # Width of the labels of the text ("Started", "What to do"...), and of its lines: a
 # longer text goes on the next lines (the Python error is kept as it is)
 _LABEL_WIDTH = 12
 _LINE_WIDTH = 100
+# Widest file name of the table of the summary (a longer one pushes its note right)
+_NAME_WIDTH = 40
 _LEVEL_NAMES = {LEVEL_INFO: "Info", LEVEL_WARNING: "Warning", LEVEL_ERROR: "Error"}
 
 
@@ -162,6 +178,11 @@ class FileRecord:
 
     def count(self, level):
         return sum(1 for _, message in self.all_messages() if message.level == level)
+
+    @property
+    def has_warnings(self):
+        """ True when a module wrote a warning or an error message for the file. """
+        return any(message.level in (LEVEL_WARNING, LEVEL_ERROR) for _, message in self.all_messages())
 
 
 class RunLog:
@@ -293,8 +314,10 @@ class RunLog:
 
     @property
     def total_files(self):
+        """ The number of files of the run, told by the master module. Never less than
+        the files already gone over: a master module that does not tell it says 1. """
         totals = [record.total for record in self.files if record.total]
-        return max(totals) if totals else len(self.files)
+        return max(totals + [len(self.files)])
 
     @property
     def done_files(self):
@@ -309,19 +332,58 @@ class RunLog:
             sum(1 for message in self.messages if message.level == level)
 
     def result_text(self):
-        """ The result in one line: "2 of 3 files done, 1 stopped". """
+        """ The result in one line, successful or not: "Not successful, 1 of 3 files
+        stopped, 2 done". """
         warnings = self.count(LEVEL_WARNING)
         warning_text = f", {warnings} warning{'s' if warnings != 1 else ''}" if warnings else ""
-        if self.result == RUN_RUNNING:
-            return "Running"
         done, stopped, total = len(self.done_files), len(self.stopped_files), self.total_files
+        if self.result == RUN_RUNNING:
+            return f"Running, {done} of {total} files done" if self.has_files else "Running"
         if not self.has_files:
-            return ("Done" if self.result == RUN_DONE else "Stopped") + warning_text
+            return ("Successful" if self.result == RUN_DONE else "Not successful, the run stopped") + warning_text
         if self.result == RUN_DONE:
-            return f"{done} file{'s' if done != 1 else ''} done{warning_text}"
+            return f"Successful, {done} of {total} files done{warning_text}"
         if self.result == RUN_PROBLEMS:
-            return f"{done} of {total} files done, {stopped} stopped{warning_text}"
-        return f"Stopped, {done} of {total} files done{warning_text}"
+            return f"Not successful, {stopped} of {total} files stopped, {done} done{warning_text}"
+        return f"Not successful, the run stopped before the end, {done} of {total} files done{warning_text}"
+
+    def matches(self, record, show=SHOW_ALL):
+        """ True when the file is shown: its result is the one asked (show). """
+        problem = record.status == STATUS_STOPPED or record.has_warnings
+        if show == SHOW_STOPPED and record.status != STATUS_STOPPED:
+            return False
+        if show == SHOW_DONE and record.status != STATUS_DONE:
+            return False
+        if show == SHOW_WARNINGS and not record.has_warnings:
+            return False
+        if show == SHOW_PROBLEMS and not problem:
+            return False
+        return True
+
+    def shown_files(self, show=SHOW_ALL):
+        """ The files shown for a choice of results. """
+        return [record for record in self.files if self.matches(record, show)]
+
+    def files_tsv(self):
+        """ The list of the files of the run as a table (.tsv): one row per file, its
+        result, its time and why it stopped. A spreadsheet sorts and filters it. """
+        import csv
+        import io
+        out = io.StringIO()
+        writer = csv.writer(out, delimiter="\t", lineterminator="\n")
+        writer.writerow(["index", "file", "folder", "result", "warnings", "time_s", "time", "started",
+                         "stopped_in", "why", "what_to_do"])
+        for record in self.files:
+            module = record.stopped_module
+            failure = record.failure if record.status == STATUS_STOPPED else None
+            writer.writerow([record.index, record.name or "", os.path.dirname(record.path) if record.path else "",
+                             record.status, record.count(LEVEL_WARNING) + record.count(LEVEL_ERROR),
+                             f"{record.duration:.1f}" if record.duration is not None else "",
+                             duration_text(record.duration), f"{record.started:%Y-%m-%d %H:%M:%S}",
+                             module.label if module is not None and failure is not None else "",
+                             " ".join(failure.why.split()) if failure else "",
+                             failure.hint if failure and failure.hint else ""])
+        return out.getvalue()
 
     def default_file_name(self):
         """ The name of the log file: the tool, the date and the time of the run. """
@@ -329,41 +391,84 @@ class RunLog:
 
     # ----- Text -----
 
-    def text(self, technical=True, problems_only=False):
-        """ The log as a readable text.
+    def text(self, technical=True, problems_only=False, show=SHOW_ALL, summary=True):
+        """ The log as a readable text. It starts with the result of the run.
 
-        technical: with the modules of each file and their time, and the Python error.
-        problems_only: only the files with a warning, an error or a stop.
+        technical: with the modules of each file and their time, the Python error, and
+            after the summary the tool, the versions and the times of the run.
+        show: only the files of these results (problems_only: the files with a warning,
+            an error or a stop).
+        summary: with the summary at the end: successful or not, the total time and one
+            line per file, its result and its time (the files shown).
         """
-        lines = ["Snooz run log", ""]
-        tool = f"{self.title} {self.version}".strip()
-        lines.append(_row("Tool", tool))
+        if problems_only:
+            show = SHOW_PROBLEMS
+        shown = self.shown_files(show)
+        lines = [self.result_text()]
+        quiet = show in (SHOW_PROBLEMS, SHOW_STOPPED, SHOW_WARNINGS)
+        for message in self.messages:
+            if quiet and message.level == LEVEL_INFO:
+                continue
+            lines.append(_row(_LEVEL_NAMES[message.level], message.shown_text))
+
+        for record in shown:
+            lines.append("")
+            lines.extend(self._file_lines(record, technical, quiet))
+        if show != SHOW_ALL and not shown and self.files:
+            lines.extend(["", "No file matches."])
+        if summary:
+            lines.append("")
+            lines.extend(self._summary_lines(shown))
+        # The details end the log: not in the log file while the run goes on (the next
+        # files are added after its text)
+        if technical and summary:
+            lines.append("")
+            lines.extend(self._details_lines())
+        return "\n".join(lines) + "\n"
+
+    def _details_lines(self):
+        """ The tool, the versions and the times of the run (technical details). """
+        lines = ["Run details"]
+        lines.append(_row("Tool", f"{self.title} {self.version}".strip()))
         versions = [f"Snooz {self.snooz_version}".strip()]
         versions.extend(f"{name} {version}".strip() for name, version in self.packages)
         lines.append(_row("Versions", " · ".join(versions)))
         lines.append(_row("Started", f"{self.started:%Y-%m-%d %H:%M:%S}"))
         if self.ended is not None:
-            lines.append(_row("Ended", f"{self.ended:%Y-%m-%d %H:%M:%S} · {duration_text(self.duration)}"))
-        lines.append(_row("Result", self.result_text()))
-        if self.log_path:
-            lines.append(_row("Log file", self.log_path, wrap=False))
-        for message in self.messages:
-            if problems_only and message.level == LEVEL_INFO:
-                continue
-            lines.append(_row(_LEVEL_NAMES[message.level], message.shown_text))
+            lines.append(_row("Ended", f"{self.ended:%Y-%m-%d %H:%M:%S}"))
+        return lines
 
-        shown = 0
-        for record in self.files:
-            has_problem = record.status == STATUS_STOPPED or \
-                record.count(LEVEL_WARNING) or record.count(LEVEL_ERROR)
-            if problems_only and not has_problem:
-                continue
-            shown += 1
-            lines.append("")
-            lines.extend(self._file_lines(record, technical, problems_only))
-        if problems_only and shown == 0 and self.files:
-            lines.extend(["", "No warning, error or stop in this run."])
-        return "\n".join(lines) + "\n"
+    def file_text(self, record, technical=True):
+        """ The text of one file of the log (added to the log file after each file). """
+        return "\n".join(self._file_lines(record, technical, False))
+
+    def _summary_lines(self, records):
+        """ The end of the log: successful or not, the total time, and one line per file
+        with its result, its time, and the module that stopped it or its warnings. """
+        lines = ["Summary"]
+        lines.append(_row("Result", self.result_text()))
+        total = duration_text(self.duration)
+        lines.append(_row("Total time", total if self.ended is not None else f"{total} so far"))
+        if not self.has_files or not records:
+            return lines
+        index_width = len(str(max(record.index for record in records)))
+        name_width = min(max(len(record.name or "") for record in records), _NAME_WIDTH)
+        lines.append("")
+        lines.append(f"  {'#'.rjust(index_width)}  {'Result'.ljust(7)}  {'Time'.ljust(11)}  "
+                     f"{'File'.ljust(name_width)}  Note")
+        for record in records:
+            status = {STATUS_DONE: "done", STATUS_STOPPED: "stopped"}.get(record.status, "running")
+            if record.status == STATUS_STOPPED and record.failure is not None:
+                module = record.stopped_module
+                note = f"{module.label} · " if module is not None else ""
+                note += short(record.failure.why, 90)
+            else:
+                count = record.count(LEVEL_WARNING) + record.count(LEVEL_ERROR)
+                note = f"{count} warning{'s' if count != 1 else ''}" if count else ""
+            name = record.name or ""
+            lines.append(f"  {str(record.index).rjust(index_width)}  {status.ljust(7)}  "
+                         f"{duration_text(record.duration).ljust(11)}  {name.ljust(name_width)}  {note}".rstrip())
+        return lines
 
     def _file_lines(self, record, technical, problems_only):
         if record.status == STATUS_STOPPED:
@@ -421,7 +526,7 @@ class RunLog:
 
 def _without_folder(text, folder):
     """ A message of a module without the folder of the file (shown once, as "Folder"):
-    "E:/psg/subject01.edf has been read." becomes "subject01.edf has been read." """
+    "E:/psg/learn-nsrr01.edf has been read." becomes "learn-nsrr01.edf has been read." """
     if not folder:
         return text
     shortened = text

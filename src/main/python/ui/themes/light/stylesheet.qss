@@ -264,7 +264,8 @@ QPushButton[accessibleName="save_pushbutton"],
 QPushButton[accessibleName="next_pushbutton"],
 QPushButton[accessibleName="previous_pushbutton"],
 QPushButton[accessibleName="feedback_pushbutton"],
-QPushButton[accessibleName="documentation_pushbutton"] {
+QPushButton[accessibleName="documentation_pushbutton"],
+QPushButton[accessibleName="new_user_pushbutton"] {
    background-color: @primary_soft;
    border-radius: 10px;
    padding-left:20px;
@@ -278,7 +279,8 @@ QPushButton[accessibleName="save_pushbutton"]:hover:!pressed,
 QPushButton[accessibleName="next_pushbutton"]:hover:!pressed,
 QPushButton[accessibleName="previous_pushbutton"]:hover:!pressed,
 QPushButton[accessibleName="feedback_pushbutton"]:hover:!pressed,
-QPushButton[accessibleName="documentation_pushbutton"]:hover:!pressed {
+QPushButton[accessibleName="documentation_pushbutton"]:hover:!pressed,
+QPushButton[accessibleName="new_user_pushbutton"]:hover:!pressed {
    background-color: @primary;
 	color: @on_primary;
 }
@@ -287,17 +289,20 @@ QPushButton[accessibleName="save_pushbutton"]:pressed,
 QPushButton[accessibleName="next_pushbutton"]:pressed,
 QPushButton[accessibleName="previous_pushbutton"]:pressed,
 QPushButton[accessibleName="feedback_pushbutton"]:pressed,
-QPushButton[accessibleName="documentation_pushbutton"]:pressed {
+QPushButton[accessibleName="documentation_pushbutton"]:pressed,
+QPushButton[accessibleName="new_user_pushbutton"]:pressed {
    background-color: @primary_pressed;
 	color: @on_primary;
 }
 
 /* Secondary actions of the tools, outlined so they stand out from the page
-   background: Save Workspace, Previous, and the feedback and documentation buttons. */
+   background: Save Workspace, Previous, and the Feedback, Tool documentation and
+   New to Snooz? buttons. */
 QPushButton[accessibleName="save_pushbutton"],
 QPushButton[accessibleName="previous_pushbutton"],
 QPushButton[accessibleName="feedback_pushbutton"],
-QPushButton[accessibleName="documentation_pushbutton"] {
+QPushButton[accessibleName="documentation_pushbutton"],
+QPushButton[accessibleName="new_user_pushbutton"] {
    color: @primary;
    background-color: @surface;
    border: 1px solid @primary;
@@ -1087,6 +1092,18 @@ QLabel#home_tool_name {
    background-color: transparent;
 }
 
+/* "New to Snooz? Start here": a card with a bar on the left, like an info callout */
+QFrame#home_start_card {
+   background-color: @primary_soft;
+   border: 0px;
+   border-left: 4px solid @primary;
+   border-radius: 10px;
+}
+
+QFrame#home_start_card QLabel {
+   background-color: transparent;
+}
+
 QLabel#home_badge {
    color: @on_strong;
    background-color: @strong;
@@ -1159,6 +1176,22 @@ QProgressBar#run_progress_bar::chunk {
 }
 
 
+/* ====== WELCOME (widgets/WelcomeDialog.py) ====== */
+QDialog#welcome {
+   background-color: @surface;
+}
+
+QLabel#welcome_muted {
+   color: @text_muted;
+}
+
+QLabel#welcome_badge {
+   color: @on_strong;
+   background-color: @strong;
+   border-radius: 14px;
+}
+
+
 /* ====== RUN RESULT (widgets/RunResultDialog.py) AND LOG (widgets/LogsDialog.py) ====== */
 QDialog#run_result,
 QDialog#LogsDialog {
@@ -1188,6 +1221,27 @@ QLabel#run_result_field {
 
 QPlainTextEdit#logs_text {
    background-color: @surface_alt;
+}
+
+/* Inside the search box of the log: previous and next match, clear the search */
+QToolButton[accessibleName="logs_find_button"] {
+   background-color: transparent;
+   border: 1px solid transparent;
+   border-radius: 4px;
+   padding: 0px;
+}
+
+QToolButton[accessibleName="logs_find_button"]:hover {
+   background-color: @primary_soft_hover;
+}
+
+QToolButton[accessibleName="logs_find_button"]:pressed {
+   background-color: @primary_soft_pressed;
+}
+
+QToolButton[accessibleName="logs_find_button"]:disabled {
+   background-color: transparent;
+   padding: 0px;
 }
 
 

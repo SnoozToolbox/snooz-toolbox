@@ -261,9 +261,14 @@ settings.activated_package_items = "activated_package_items"
 settings.module_library_visible = "module_library_visible"
 # Folder of the log files of the runs, "" for the default one (Managers/LogManager.py)
 settings.log_folder = "log_folder"
+# True once the user does not want the welcome window at startup (widgets/WelcomeDialog.py)
+settings.skip_welcome = "skip_welcome"
 settings.active_api_version = "3.0.0"
 
 DOCUMENTATION_URL = "https://snooz-toolbox-documentation.readthedocs.io/latest/"
+# The guide to a first analysis with Snooz: the files Snooz needs and a first run on the
+# example data ("New to Snooz?" of the tools and of the home page, Help menu, welcome window)
+FIRST_ANALYSIS_URL = DOCUMENTATION_URL + "user_guide/first_analysis.html"
 
 """ fbs pro validation """
 def is_fbs_available():

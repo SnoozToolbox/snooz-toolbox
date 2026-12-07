@@ -145,6 +145,20 @@ def _search_glyph(path):
     path.lineTo(20, 20)
 
 
+def _up_glyph(path):
+    # Chevron up: previous match of a search.
+    path.moveTo(7, 14.5)
+    path.lineTo(12, 9.5)
+    path.lineTo(17, 14.5)
+
+
+def _down_glyph(path):
+    # Chevron down: next match of a search.
+    path.moveTo(7, 9.5)
+    path.lineTo(12, 14.5)
+    path.lineTo(17, 9.5)
+
+
 def _library_glyph(path):
     # Window with a panel on its right: shows or hides the module library.
     path.addRoundedRect(QtCore.QRectF(3.5, 4.5, 17, 15), 2, 2)
@@ -184,6 +198,8 @@ _GLYPHS = {
     "plus": _plus_glyph,
     "fit": _fit_glyph,
     "search": _search_glyph,
+    "up": _up_glyph,
+    "down": _down_glyph,
     "library": _library_glyph,
 }
 # Width of the lines of the glyphs, on their 24 x 24 grid
