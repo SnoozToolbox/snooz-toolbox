@@ -224,5 +224,7 @@ class TableDialog(QDialog, Ui_TableDialog):
         filename, _ = QFileDialog.getSaveFileName(None, 'Save TSV file as',filter="*.tsv")
 
         # save the DataFrame as a TSV file
+        # UTF-8 with a BOM: Excel reads the file as UTF-8 (the quotes and accents of the texts),
+        # without it Excel reads the Windows encoding and shows “ as â€œ
         if filename is not None and filename:
-            self._df.to_csv(filename, index=False, sep='\t')
+            self._df.to_csv(filename, index=False, sep='\t', encoding='utf-8-sig')
