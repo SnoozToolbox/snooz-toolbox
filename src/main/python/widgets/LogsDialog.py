@@ -575,7 +575,8 @@ class LogsDialog(QtWidgets.QDialog):
         if not filename:
             return
         try:
-            with open(filename, "w", encoding="utf-8", newline="") as list_file:
+            # UTF-16: Excel opens the list in columns, with the accents of the names (see TableDialog)
+            with open(filename, "w", encoding="utf-16", newline="") as list_file:
                 list_file.write(run.files_tsv())
         except OSError as exc:
             QtWidgets.QMessageBox.warning(self, "File list not saved",
