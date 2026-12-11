@@ -15,22 +15,112 @@ See the file LICENCE for full license details.
 
     Pass showConfirmationButtons=True to return QDialog.Accepted for OK and
     QDialog.Rejected for Cancel, Escape, or closing the window.
+
+    A cell can hold links, written <a href="https://...">text</a> in a text in HTML (the rest of
+    the text escaped): the link is shown with its text and opens in the browser when clicked.
+    "Download as TSV" writes the text of the link followed by its address.
 """
+import html
 import os
+import re
 
 from pandas.core.frame import DataFrame
 
-from qtpy.QtCore import QCoreApplication, Qt, QTimer
+from qtpy.QtCore import QCoreApplication, QEvent, QPointF, Qt, QTimer, QUrl
+from qtpy.QtGui import QAbstractTextDocumentLayout, QDesktopServices, QPalette, QTextDocument
 from qtpy.QtWidgets import QTableWidgetItem, QDialog, QPushButton, QFileDialog, QLabel
-from qtpy.QtWidgets import QAbstractItemView
+from qtpy.QtWidgets import QAbstractItemView, QApplication, QStyledItemDelegate, QStyleOptionViewItem
 from qtpy.QtWidgets import QFormLayout, QGroupBox, QHeaderView, QStyle
 
 from ui.Ui_TableDialog import Ui_TableDialog
+
+# The data of a cell that holds links: its text in HTML (the item shows its plain text). Qt.UserRole, or its
+# value (256) when Qt is a stub: the headless runs import this module (widgets/__init__.py) without Qt.
+_LINK_ROLE = getattr(Qt, 'UserRole', 0x0100) + 10
+_LINK = re.compile(r'<a\s+href="([^"]*)"\s*>(.*?)</a>', re.IGNORECASE | re.DOTALL)
+
+
+def _has_link(value):
+    return isinstance(value, str) and "<a href=" in value
+
+
+def _plain_text(text_html):
+    """ The text of a cell with links as the user reads it: the text of each link, without its address. """
+    document = QTextDocument()
+    document.setHtml(text_html)
+    return document.toPlainText()
+
+
+def _text_with_addresses(text_html):
+    """ The text of a cell with links for a file: the text of each link followed by its address. """
+    text = _LINK.sub(lambda match: f"{match.group(2)} ({match.group(1)})", text_html)
+    return html.unescape(re.sub(r"<[^>]+>", "", text))
+
+
+class _LinkDelegate(QStyledItemDelegate):
+    """ Draws the cells that hold links as rich text, and opens a link when it is clicked. The
+    other cells are drawn as usual. """
+
+    def _document(self, option, text_html):
+        """ The text of the cell laid out in its rectangle, and where it starts. """
+        style = option.widget.style() if option.widget is not None else QApplication.style()
+        text_rect = style.subElementRect(QStyle.SubElement.SE_ItemViewItemText, option, option.widget)
+        document = QTextDocument()
+        document.setDefaultFont(option.font)
+        document.setDocumentMargin(0)
+        document.setHtml(text_html)
+        document.setTextWidth(max(1, text_rect.width()))
+        top = text_rect.top() + max(0.0, (text_rect.height() - document.size().height()) / 2)
+        return document, QPointF(text_rect.left(), top), text_rect
+
+    def paint(self, painter, option, index):
+        text_html = index.data(_LINK_ROLE)
+        if not text_html:
+            super().paint(painter, option, index)
+            return
+        item_option = QStyleOptionViewItem(option)
+        self.initStyleOption(item_option, index)
+        item_option.text = ""
+        style = item_option.widget.style() if item_option.widget is not None else QApplication.style()
+        # The background and the selection, as for the other cells
+        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, item_option, painter, item_option.widget)
+        document, origin, text_rect = self._document(item_option, text_html)
+        context = QAbstractTextDocumentLayout.PaintContext()
+        selected = bool(item_option.state & QStyle.StateFlag.State_Selected)
+        context.palette.setColor(QPalette.ColorRole.Text, item_option.palette.color(
+            QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text))
+        painter.save()
+        painter.setClipRect(text_rect)
+        painter.translate(origin)
+        document.documentLayout().draw(painter, context)
+        painter.restore()
+
+    def anchor_at(self, option, index, position):
+        """ The address of the link under a position of the view, or "" """
+        text_html = index.data(_LINK_ROLE)
+        if not text_html:
+            return ""
+        item_option = QStyleOptionViewItem(option)
+        self.initStyleOption(item_option, index)
+        document, origin, _ = self._document(item_option, text_html)
+        return document.documentLayout().anchorAt(QPointF(position) - origin)
+
+    def editorEvent(self, event, model, option, index):
+        if event.type() == QEvent.Type.MouseButtonRelease and event.button() == Qt.MouseButton.LeftButton:
+            address = self.anchor_at(option, index, event.position() if hasattr(event, "position") else event.pos())
+            if address:
+                QDesktopServices.openUrl(QUrl(address))
+                return True
+        return super().editorEvent(event, model, option, index)
+
 
 class TableDialog(QDialog, Ui_TableDialog):
     """
     Create a custom dialog class based on QDialog and Ui_TableDialog.
     """
+
+    # The cells can hold links (<a href="...">text</a>): a package checks it before giving one
+    shows_links = True
 
     # Define the constructor of the class.
     def __init__(self, df:DataFrame, title:str, message:str, showDownloadButton:bool = False, *args, showConfirmationButtons:bool = False, **kwargs):
@@ -86,13 +176,27 @@ class TableDialog(QDialog, Ui_TableDialog):
         self.tablewidget.setWordWrap(True)
         self.tablewidget.setSelectionBehavior(QAbstractItemView.SelectRows)
 
+        has_links = False
         for row in range(len(df)):
             for col in range(len(df.columns)):
                 value = df.iloc[row, col]
-                item = QTableWidgetItem(str(value))
-                item.setToolTip(str(value))
+                if _has_link(value):
+                    # The item holds the plain text (sizes, tooltip), the delegate draws the links
+                    has_links = True
+                    item = QTableWidgetItem(_plain_text(value))
+                    item.setData(_LINK_ROLE, value)
+                    item.setToolTip(_text_with_addresses(value))
+                else:
+                    item = QTableWidgetItem(str(value))
+                    item.setToolTip(str(value))
                 item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
                 self.tablewidget.setItem(row, col, item)
+        if has_links:
+            self._link_delegate = _LinkDelegate(self.tablewidget)
+            self.tablewidget.setItemDelegate(self._link_delegate)
+            # The hand cursor over a link
+            self.tablewidget.viewport().setMouseTracking(True)
+            self.tablewidget.viewport().installEventFilter(self)
 
         self._build_details_panel(df.columns)
         self.tablewidget.currentCellChanged.connect(self._show_row_details)
@@ -215,8 +319,35 @@ class TableDialog(QDialog, Ui_TableDialog):
 
         row_values = self._df.iloc[current_row]
         for column, label in self._details_labels.items():
-            label.setText(str(row_values[column]))
+            value = row_values[column]
+            if _has_link(value):
+                label.setTextFormat(Qt.TextFormat.RichText)
+                label.setOpenExternalLinks(True)
+                label.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+            else:
+                label.setTextFormat(Qt.TextFormat.AutoText)
+                label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            label.setText(str(value))
         self._details_group.show()
+
+    def eventFilter(self, watched, event):
+        # The hand cursor over a link of the table (cells with links only)
+        if event.type() == QEvent.Type.MouseMove and watched is self.tablewidget.viewport():
+            position = event.position() if hasattr(event, "position") else event.pos()
+            index = self.tablewidget.indexAt(position.toPoint() if hasattr(position, "toPoint") else position)
+            address = ""
+            if index.isValid():
+                option = QStyleOptionViewItem()
+                option.initFrom(self.tablewidget)
+                option.rect = self.tablewidget.visualRect(index)
+                option.font = self.tablewidget.font()
+                option.widget = self.tablewidget
+                address = self._link_delegate.anchor_at(option, index, position)
+            if address:
+                watched.setCursor(Qt.CursorShape.PointingHandCursor)
+            else:
+                watched.unsetCursor()
+        return super().eventFilter(watched, event)
 
     def download_tsv(self):
         """ Download the list as a TSV file      
@@ -228,4 +359,6 @@ class TableDialog(QDialog, Ui_TableDialog):
         # quotes and accents of the texts. In UTF-8 Excel shows “ as â€œ, and with a UTF-8 byte order
         # mark it splits the lines at the commas instead of the tabs.
         if filename is not None and filename:
-            self._df.to_csv(filename, index=False, sep='\t', encoding='utf-16')
+            # The links are written as their text followed by their address
+            self._df.map(lambda value: _text_with_addresses(value) if _has_link(value) else value).to_csv(
+                filename, index=False, sep='\t', encoding='utf-16')

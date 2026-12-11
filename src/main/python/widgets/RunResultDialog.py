@@ -12,12 +12,14 @@ details.", which did not say where the logs are.
 window blocks the others while it is open.
 Its look is in the RUN RESULT section of the style sheet.
 """
+import html
 import os
 
 from qtpy import QtCore, QtGui, QtWidgets
 from qtpy.QtCore import Qt
 
-from commons.error_hints import short
+import config
+from commons.error_hints import HINT_LINKS, short
 from commons.fonts import set_text_style, text_label
 from commons.run_log import LEVEL_WARNING, RUN_DONE, RUN_PROBLEMS, duration_text
 from Managers.StyleManager import theme_tokens
@@ -37,6 +39,23 @@ _MAX_NAMES = 4
 
 def _plural(count, word):
     return f"{count} {word}{'s' if count != 1 else ''}"
+
+
+def _hint_label(label, hint):
+    """ Show what to do in a label: for a hint about the annotation files, a link to the page of the
+    documentation follows it (HINT_LINKS). """
+    link = HINT_LINKS.get(hint)
+    if link is None:
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        label.setText(hint)
+        return
+    text, page = link
+    label.setTextFormat(Qt.TextFormat.RichText)
+    label.setOpenExternalLinks(True)
+    label.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+    label.setText(f'{html.escape(hint, quote=False)} See <a href="{config.DOCUMENTATION_URL}{page}">{text}</a> '
+                  "in the documentation.")
 
 
 def _breakable(text):
@@ -186,7 +205,7 @@ class RunResultDialog(QtWidgets.QDialog):
             def show_hint(row):
                 # What to do for the file selected in the table
                 hint = records[row].failure.hint if 0 <= row < len(records) else None
-                self.hint_label.setText(hint or "Read the log of this file.")
+                _hint_label(self.hint_label, hint or "Read the log of this file.")
 
             table.currentCellChanged.connect(lambda row, *args: show_hint(row))
             table.selectRow(0)
@@ -196,6 +215,20 @@ class RunResultDialog(QtWidgets.QDialog):
         layout.addLayout(self._location())
         layout.addSpacing(22)
         layout.addLayout(self._buttons())
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # The height of the window comes from the size hints, which give a label that wraps its text
+        # too few lines (two cards with long hints): the last line of a card was cut. The window takes
+        # the height its labels need at its width.
+        layout = self.layout()
+        if layout is not None and layout.hasHeightForWidth():
+            needed = layout.totalHeightForWidth(self.width())
+            screen = self.screen()
+            if screen is not None:
+                needed = min(needed, screen.availableGeometry().height())
+            if needed > self.height():
+                self.resize(self.width(), needed)
 
     # ----- Texts -----
 
@@ -259,6 +292,8 @@ class RunResultDialog(QtWidgets.QDialog):
             value_label = QtWidgets.QLabel(value)
             value_label.setWordWrap(True)
             value_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            if field == "What to do":
+                _hint_label(value_label, value)
             if tooltip and tooltip != value:
                 value_label.setToolTip(tooltip)
             grid.addWidget(value_label, row, 1)

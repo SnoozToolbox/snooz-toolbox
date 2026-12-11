@@ -22,5 +22,11 @@ class BaseSettingsView:
     def on_validate_settings(self):
         return True
 
+    def on_confirm_run(self):
+        """ Called by "Run" once the settings of all the steps are valid, just before the run: a last
+            question to the user, such as the files whose annotation file has a problem. Asked only
+            then, so no other message follows the answer. Return False to cancel the run. """
+        return True
+
     def load_settings(self):
         raise NotImplementedError()

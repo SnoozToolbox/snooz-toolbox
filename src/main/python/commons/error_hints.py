@@ -43,6 +43,14 @@ HINT_UNEXPECTED = ("Check the annotation file of this recording with “Validate
                    "Annotation File” (Preprocessing). If it is valid, use “Report this "
                    "problem” in the log window (“Help > Logs”) to send us the log.")
 
+# The page of the documentation to read for a hint about the annotation files: (text of the link,
+# page under config.DOCUMENTATION_URL). The window at the end of the run shows it as a link after
+# the hint, the log keeps the text of the hint only.
+HINT_LINKS = {
+    HINT_STAGES: ("the sleep stages of Snooz", "user_guide/accepted_format.html#sleep-staging"),
+    HINT_UNEXPECTED: ("the Snooz annotation file format", "user_guide/accepted_format.html#annotations-file-format"),
+}
+
 # Words that start a message and say its level: they are shown as the level instead.
 _LEVEL_PREFIX = re.compile(r"^\s*(?:warning|warn|error)\s*[:\-]?\s*", re.IGNORECASE)
 

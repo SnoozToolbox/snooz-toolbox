@@ -361,6 +361,12 @@ class StepsWidget(QtWidgets.QWidget, Ui_StepsWidget):
         with RunCheckMessages() as messages:
             invalid_page = self._first_invalid_page(messages)
         if invalid_page is None:
+            # The settings are valid: a step can still ask a last question (on_confirm_run). The step
+            # whose question is declined is opened and shown in red.
+            declined_page = self._first_declined_page()
+            if declined_page is not None:
+                self._show_invalid_page(declined_page)
+                return
             self._apply_all_settings()
             self._managers.process_manager.run_current_process()
             return
@@ -431,6 +437,17 @@ class StepsWidget(QtWidgets.QWidget, Ui_StepsWidget):
                     return i
                 if messages is not None:
                     messages.show_held()
+        return None
+
+    def _first_declined_page(self):
+        """ The index of the first page whose settings view declines the run (on_confirm_run returns
+        False), None if none of them does. Called once the settings of all the pages are valid. """
+        for i in range(self.steps_tabwidget.count()):
+            page = self.steps_tabwidget.widget(i)
+            for base_setting_view in page.findChildren(BaseSettingsView):
+                confirm = getattr(base_setting_view, "on_confirm_run", None)
+                if confirm is not None and confirm() is False:
+                    return i
         return None
 
     def on_step_changed(self):
