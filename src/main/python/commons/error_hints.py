@@ -48,7 +48,7 @@ HINT_UNEXPECTED = ("Check the annotation file of this recording with “Validate
 # the hint, the log keeps the text of the hint only.
 HINT_LINKS = {
     HINT_STAGES: ("the sleep stages of Snooz", "user_guide/accepted_format.html#sleep-staging"),
-    HINT_UNEXPECTED: ("the Snooz annotation file format", "user_guide/accepted_format.html#annotations-file-format"),
+    HINT_UNEXPECTED: ("the Snooz annotation file format", "user_guide/accepted_format.html#annotation-file-format"),
 }
 
 # Words that start a message and say its level: they are shown as the level instead.
