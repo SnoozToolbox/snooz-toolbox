@@ -2,6 +2,7 @@ import copy
 import gc
 import traceback
 
+from commons.error_hints import explain
 from commons.NodeRuntimeException import NodeRuntimeException
 from commons.run_log import RUN_DONE, RUN_PROBLEMS, RUN_STOPPED
 from flowpipe import Graph
@@ -122,6 +123,9 @@ class ProcessWorkerMixin:
                         # window at the end of the run tells why it stopped.
                         if config.HEADLESS_MODE:
                             print(f"ERROR: {err.message}")
+                            _, hint = explain(err)
+                            if hint:
+                                print(f"What to do: {hint}")
                         self._set_run_result(
                             iteration_interruption, passed=False, was_interrupted=True)
                         raise err

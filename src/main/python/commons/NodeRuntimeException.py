@@ -11,6 +11,6 @@ See the file LICENCE for full license details.
 from commons.NodeException import NodeException
 
 class NodeRuntimeException(NodeException):
-    def __init__(self, node_identifier, param_name, message):
-        super().__init__(node_identifier, param_name, message)
+    def __init__(self, node_identifier, param_name, message, hint=None):
+        super().__init__(node_identifier, param_name, message, hint)
         self.message = message

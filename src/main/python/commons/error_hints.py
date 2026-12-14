@@ -10,9 +10,10 @@ A module stops in two ways:
       message written for the user: the message tells why;
     - a Python error that the module did not expect (KeyError, IndexError...): the
       message is technical, the user is told it was not expected.
-The hint (what to do) is found from the kind of error and words of its message, for
-the common problems. There is no hint when nothing is known: the message of the
-module is then the only explanation.
+The hint (what to do) is the one written by the module with its error (the hint of the
+NodeException), where the module knows the cause. Without it, the hint is found from
+the kind of error and words of its message, for the common problems. There is no hint
+when nothing is known: the message of the module is then the only explanation.
 Nothing here depends on Qt: the headless runs use it too.
 """
 import re
@@ -51,8 +52,10 @@ HINT_LINKS = {
     HINT_UNEXPECTED: ("the Snooz annotation file format", "user_guide/accepted_format.html#annotation-file-format"),
 }
 
-# Words that start a message and say its level: they are shown as the level instead.
-_LEVEL_PREFIX = re.compile(r"^\s*(?:warning|warn|error)\s*[:\-]?\s*", re.IGNORECASE)
+# Words that start a message and say its level: they are shown as the level instead. Only the word in
+# capitals (ERROR, WARNING) or followed by a colon or a dash: in "Error while saving the figure", the word
+# starts the sentence and is kept.
+_LEVEL_PREFIX = re.compile(r"^\s*(?:(?:WARNING|WARN|ERROR)\b\s*[:\-]?|(?i:warning|warn|error)\s*[:\-])\s*")
 
 
 def strip_level_prefix(text):
@@ -104,14 +107,16 @@ def hint_for(error_type, message, param_name=""):
 def explain(exception):
     """ Why a module stopped and what to do: (why, hint).
 
-    The message of a NodeException is written for the user. Any other error was not
-    expected by the module: it is named as such, and a hint is always given.
+    The message of a NodeException is written for the user, and so is its hint when the
+    module gives one. Any other error was not expected by the module: it is named as such,
+    and a hint is always given.
     """
     error_type = type(exception).__name__
     if isinstance(exception, NodeException):
         message = str(getattr(exception, "message", "") or exception).strip()
         why = strip_level_prefix(message) if message else "The module stopped without a message."
-        hint = hint_for(error_type, message, getattr(exception, "param_name", "") or "")
+        module_hint = " ".join(str(getattr(exception, "hint", None) or "").split())
+        hint = module_hint or hint_for(error_type, message, getattr(exception, "param_name", "") or "")
         return why, hint
     message = str(exception).strip()
     detail = f"{error_type}: {message}" if message else error_type
