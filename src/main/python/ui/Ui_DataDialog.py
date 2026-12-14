@@ -82,8 +82,8 @@ class Ui_DataDialog(object):
 "li.checked::marker { content: \"\\2612\"; }\n"
 "</style></head><body style=\" font-weight:400; font-style:normal;\">\n"
 "<p style=\" margin-top:12px; margin-bottom:12px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\">The following link leads to a GitHub repository hosted by the Snooz ToolBox Team. </p>\n"
-"<p style=\" margin-top:12px; margin-bottom:12px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\">It contains two <span style=\" font-family:'Consolas','Menlo','DejaVu Sans Mono','monospace';\">.edf</span> files and their corresponding <span style=\" font-family:'Consolas','Menlo','DejaVu Sans Mono','monospace';\">.tsv</spa"
-                        "n> files, which are compatible with most tools that Snooz offers. </p>\n"
+"<p style=\" margin-top:12px; margin-bottom:12px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\">It contains two <span style=\" font-family:'Consolas','Menlo','DejaVu Sans Mono','monospace';\">.edf</span> files and their annotation files (<span style=\" font-family:'Consolas','Menlo','DejaVu Sans Mono','monospace';\">.tsv<"
+                        "/span> files in the Snooz format), which are compatible with most tools that Snooz offers. </p>\n"
 "<p style=\" margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\"><a href=\"https://github.com/SnoozToolbox/snooz-datasets/releases/tag/latest\"><span style=\" font-weight:700; text-decoration: underline;\">Download NSRR Example Files</span></a></p>\n"
 "<p style=\"-qt-paragraph-type:empty; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px; font-weight:700; text-decoration: underline; color:#99ebff;\"><br /></p>\n"
 "<p style=\" margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\">After arriving on the download page, simply click on the filenames that you which to download in the <span style=\" font-weight:700;\">Assets</span> section.</p></body></html>", None))

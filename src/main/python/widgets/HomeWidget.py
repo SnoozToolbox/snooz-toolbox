@@ -2,8 +2,8 @@
 @ Valorisation Recherche HSCM, Societe en Commandite – 2026
 See the file LICENCE for full license details.
 
-Home page of Snooz: the logo, the search of the tools, the analysis workflow, the recent
-files and the help links.
+Home page of Snooz: the logo, the search of the tools, "New to Snooz? Start here", the
+analysis workflow, the recent files and the help links.
 Its look is in the HOME PAGE section of the style sheet.
 """
 from qtpy import QtCore, QtGui, QtWidgets
@@ -14,6 +14,7 @@ from commons.theme_helpers import SnoozLogo, glyph_pixmap
 from Managers.StyleManager import is_dark_theme, theme_tokens
 from widgets.RecentWidget import RecentWidget
 from widgets.ToolSearch import ToolSearch
+from widgets.WelcomeDialog import open_first_analysis
 
 # Steps of the analysis workflow: title of the menu category and description.
 _WORKFLOW_STEPS = (
@@ -52,11 +53,13 @@ class HomeWidget(QtWidgets.QScrollArea):
         self._page_layout.addSpacing(24)
         self._tool_search = ToolSearch(self._managers)
         self._page_layout.addWidget(self._tool_search)
+        self._page_layout.addSpacing(24)
+        self._page_layout.addWidget(self._create_start_card())
         self._page_layout.addSpacing(28)
         self._page_layout.addWidget(text_label("Your analysis workflow", "h1"))
         self._page_layout.addSpacing(4)
         self._page_layout.addWidget(_muted_label(
-            "New to Snooz? Start with Preprocessing to make your PSG files compatible with Snooz, "
+            "Start with Preprocessing to make your PSG files compatible with Snooz, "
             "then run your analyses in Processing."))
         self._page_layout.addSpacing(12)
         self._page_layout.addWidget(self._create_workflow())
@@ -132,6 +135,33 @@ class HomeWidget(QtWidgets.QScrollArea):
         button.clicked.connect(lambda checked=False: self._main_window.request_theme(other))
         self.theme_button = button
         return button
+
+    def _create_start_card(self):
+        """ "New to Snooz? Start here": the guide to a first analysis and the example data. """
+        card = QtWidgets.QFrame()
+        card.setObjectName("home_start_card")
+        layout = QtWidgets.QHBoxLayout(card)
+        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setSpacing(24)
+        texts = QtWidgets.QVBoxLayout()
+        texts.setSpacing(4)
+        texts.addWidget(text_label("New to Snooz? Start here", "h3"))
+        texts.addWidget(_muted_label(
+            "Each PSG file needs its annotation file with the sleep stages (a .tsv file for an "
+            "EDF file). “Your first analysis” shows how to prepare your files and runs a "
+            "first tool on example data."))
+        layout.addLayout(texts, 1)
+        for text, primary, callback in (
+                ("Download example data", False, self._main_window.data_clicked),
+                ("Your first analysis", True, open_first_analysis)):
+            button = QtWidgets.QPushButton(text)
+            button.setObjectName("home_header_button")
+            if primary:
+                button.setProperty("variant", "primary")
+            button.setCursor(QtCore.Qt.PointingHandCursor)
+            button.clicked.connect(lambda checked=False, callback=callback: callback())
+            layout.addWidget(button, 0, QtCore.Qt.AlignVCenter)
+        return card
 
     def _create_workflow(self):
         """ The three steps of the workflow, in one card. """

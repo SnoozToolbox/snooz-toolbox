@@ -198,7 +198,7 @@ class EdfReader:
         try : 
             self._luna_file.open_file(basename)
         except:
-            error = f"Accessory File for {self._filename} is not compatible with Snooz"
+            error = f"The annotation file of {self._filename} is not compatible with Snooz"
             return False, error
         
         return True

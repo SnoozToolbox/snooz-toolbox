@@ -161,14 +161,11 @@ def executeConsole(filename):
             # Call run_process or similar method that doesn't depend on Qt threading
             passed, interruptions = managers.process_manager.run_console(json_data)
 
-            # Write the logs
+            # Write the log next to the process file, in the text of the log window
             base_name = os.path.splitext(filename)[0]
             log_filename = base_name + "_" + formatted_datetime + ".log"
-            with open(log_filename, "w", encoding="utf-8") as file:
-
-                # Write content to the file
-                for (id, log) in managers.log_manager.timeline_logs:
-                    file.write(f"{id} {log}\n")
+            managers.log_manager.write(log_filename)
+            print("Log file: " + log_filename)
 
             managers.process_manager.print_headless_analysis_result(passed, interruptions)
             return 0 if passed else 1
