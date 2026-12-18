@@ -122,6 +122,25 @@ class NodeWindowProxy(QtWidgets.QGraphicsProxyWidget):
         paint_glyph(painter, "close", icon, palette.node_text if self._close_hovered else palette.node_text_muted)
         painter.restore()
 
+    def fit_height(self, page):
+        """ Make the window tall enough for a page of its widget (the settings of a module).
+
+        The window opens at the size hint of its widget, which counts each text that wraps on one line:
+        a page with such texts (help lines, About) gets less height than it needs, and Qt squeezes its
+        fields. Called once the window is laid out (the page has its width), the window grows by the
+        height the page lacks at this width.
+        """
+        try:
+            widget = self.widget()
+            if widget is None or widget.layout() is None or not page.hasHeightForWidth():
+                return
+            widget.layout().activate()
+            missing = page.heightForWidth(page.width()) - page.height()
+        except RuntimeError:
+            return  # The window or the page was deleted in the meantime
+        if missing > 0:
+            self.resize(self.size().width(), self.size().height() + missing)
+
     def _set_close_state(self, hovered, pressed):
         if (hovered, pressed) != (self._close_hovered, self._close_pressed):
             self._close_hovered = hovered

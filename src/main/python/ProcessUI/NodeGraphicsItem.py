@@ -614,12 +614,14 @@ class NodeGraphicsItem(QtWidgets.QGraphicsItem):
         self._proxy.setPos(self.x() + self._width + padding, self.y() + NodeWindowProxy.title_height())
         self._proxy.visibleChanged.connect(base_view.on_visible_changed)
 
+        settings_view = None
         try:
             settings_view = self.create_settings_view()
 
             # Add the settings module to the base view
             base_view.set_settings_view(settings_view)
         except:
+            settings_view = None
             print(f"WARNING Could not load plugin settings view:{self._module_description['name']}")
             print(traceback.format_exc())
 
@@ -633,9 +635,14 @@ class NodeGraphicsItem(QtWidgets.QGraphicsItem):
             print(f"WARNING Could not load plugin results view")
             print(traceback.format_exc())
 
-        # # Manually call the visibleChanged event because it wouldn't be called 
+        # # Manually call the visibleChanged event because it wouldn't be called
         # # the first time the proxy is shown in the scene.
         base_view.on_visible_changed()
+
+        # The settings whose texts wrap need more height than the window opens with.
+        # Measured once Qt has laid out the window (the page of the tab is laid out later).
+        if settings_view is not None:
+            QtCore.QTimer.singleShot(0, lambda proxy=self._proxy: proxy.fit_height(settings_view))
             
     def _on_options_clicked(self):
         d = QtWidgets.QDialog()
