@@ -272,16 +272,18 @@ def _attach_help_mark(widget, filter_obj):
         widget.updateGeometry()
 
     setattr(widget, _MARK_ATTR, mark)
+    # The filter that knows the mark watches the widget and the host, even when they
+    # are already watched: the filter of another root (a module page decorated on its
+    # own, then shown in a step of a tool) does not know the mark and would never move
+    # it when the layout resizes the widget. Qt installs the same filter only once.
     filter_obj._marks[id(widget)] = mark
-    if not getattr(widget, _WATCHED_ATTR, False):
-        setattr(widget, _WATCHED_ATTR, True)
-        widget.installEventFilter(filter_obj)
+    setattr(widget, _WATCHED_ATTR, True)
+    widget.installEventFilter(filter_obj)
 
     if host is not widget:
         filter_obj._marks[id(host)] = mark
-        if not getattr(host, _WATCHED_ATTR, False):
-            setattr(host, _WATCHED_ATTR, True)
-            host.installEventFilter(filter_obj)
+        setattr(host, _WATCHED_ATTR, True)
+        host.installEventFilter(filter_obj)
 
     _reposition_help_mark(mark)
     mark.show()
